@@ -129,6 +129,8 @@ export const CITIES = [
     box: [39.55, -9.12, 39.66, -9.0], ground: portugalGround, groundSource: PORTUGAL, outlines: overturePieces, houses: unmapped, mountains: true, step: 10,
     source: { name: "Overture Maps Foundation, from Microsoft Global ML Building Footprints", license: "ODbL-1.0", url: "https://docs.overturemaps.org/attribution/", used: "Houses that OpenStreetMap doesn't have" },
   },
+  // Turku and its islands. The world's heights change sea level inside this map, from 19 m in the north to -5 m in the south. The city's laser scan ends at the border, so that left a cliff there.
+  { box: [60.3, 21.95, 60.56, 22.5], ground: townGround, groundSource: GEDTM },
   // Honolulu climbs from the beach into the Koʻolau Range, which goes on past the map's edge. The map lacks most houses in neighborhoods such as Kaimukī.
   {
     box: [21.22, -157.97, 21.42, -157.7], outlines: overturePieces, houses: unmapped, mountains: true,

@@ -253,7 +253,7 @@ export async function measure(folder, say = console.log) {
   counts.bridges = liftDecks(scan, scene.decks ?? [], at);
   // Supports move with the road they hold up.
   if (scene.posts) { const up = heightsOf(scene.decks); for (const q of scene.posts) q[2] = Math.round((up(q[0] / 2, q[1] / 2, q[2] / 2) ?? q[2] / 2) * 20) / 10; }
-  const trees = sorted ? treesOf(scan, label, drawn, at, scene, spans) : readFileSync(join(folder, "trees.bin"));
+  const trees = sorted ? treesOf(scan, label, drawn, at, scene, spans, { old: readFileSync(join(folder, "trees.bin")), spot: place.photoSpots?.near && spot(place.photoSpots.near) }) : readFileSync(join(folder, "trees.bin"));
   return { place, scene, trees, counts, newer, scanned: found, city, homes, pairsSeen, save: () => {
     place.measured = new Date().toISOString().slice(0, 10);
     place.heights = `Measured by the ${found.year} laser scan${city ? " and the city's own roof records" : ""} where possible, otherwise from OpenStreetMap or estimated`;
@@ -276,9 +276,20 @@ export function liftDecks(scan, decks, at) {
   });
 }
 
-/** One tree at each local top of the plants in the scan, thinning out far from the center, where the photo already shows them. */
-function treesOf(scan, label, drawn, at, scene, spans, most = 45000) {
-  const { n, half, plant } = scan, tops = [];
+/** The trees the map came with that stand where the scan holds nothing at all, such as past the border of the city that made it. */
+export function unscanned(scan, old, block = 32) {
+  const { n, half } = scan, wide = Math.ceil(n / block), seen = new Uint8Array(wide * wide), out = [];
+  for (const kind of [scan.ground, scan.plant, scan.roof]) for (let k = 0; k < kind.length; k++) if (kind[k] !== EMPTY) seen[Math.floor(Math.floor(k / n) / block) * wide + Math.floor((k % n) / block)] = 1;
+  for (let i = 0; i + 5 < old.length; i += 6) {
+    const [x, y, t] = [old.readInt16LE(i), old.readInt16LE(i + 2), old.readInt16LE(i + 4)], c = Math.floor(x / 2 + half), r = Math.floor(half - y / 2);
+    if (c < 0 || r < 0 || c >= n || r >= n || !seen[Math.floor(r / block) * wide + Math.floor(c / block)]) out.push(x, y, t);
+  }
+  return out;
+}
+
+/** One tree at each local top of the plants in the scan, thinning out far from the center, where the photo already shows them. A wide map can have its sharpest photo elsewhere, at `spot`, and is thinned from there, a little less. */
+function treesOf(scan, label, drawn, at, scene, spans, { old, spot, most = 45000 }) {
+  const { n, half, plant } = scan, tops = [], from = spot ?? [0, 0], least = spot ? 0.25 : 0.2;
   const roll = (k) => { const x = Math.sin((k % 100003) * 12.9898) * 43758.5453; return x - Math.floor(x); };
   // Where the sea is in view, everything outside the land is water, and what the scan calls plants there is boats.
   const wet = new Uint8Array(n * n).fill(scene.land.length ? 1 : 0);
@@ -303,12 +314,13 @@ function treesOf(scan, label, drawn, at, scene, spans, most = 45000) {
     // Light poles, signs and the edges of buildings are tall but narrow. A real tree's crown is wide for its height.
     let crown = 0;
     if (tall > 12) { for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const o = plant[k + j * n + i]; if (o !== EMPTY && o > v - tall * 5) crown++; } if (crown < tall * 1.2) continue; }
-    tops.push([x, y, Math.min(28, tall), Math.hypot(x, y) / 2, roll(k)]);
+    tops.push([x, y, Math.min(28, tall), Math.hypot(x - from[0], y - from[1]) / 2, roll(k)]);
   }
   const share = (away, k) => Math.min(1, Math.max(0.1, k * (1.2 - away / half)));
   let k = 4;
-  while (k > 0.2 && tops.reduce((s, t) => s + share(t[3], k), 0) > most) k *= 0.93;
-  const kept = tops.filter((t) => t[4] < share(t[3], k)).sort((a, b) => a[3] - b[3]), out = new Int16Array(kept.length * 3);
+  while (k > least && tops.reduce((s, t) => s + share(t[3], k), 0) > most) k *= 0.93;
+  const kept = tops.filter((t) => t[4] < share(t[3], k)).sort((a, b) => a[3] - b[3]), rest = unscanned(scan, old), out = new Int16Array(kept.length * 3 + rest.length);
   kept.forEach(([x, y, t], i) => out.set([Math.round(x), Math.round(y), Math.round(t * 10)], i * 3));
+  out.set(rest, kept.length * 3);
   return Buffer.from(out.buffer);
 }

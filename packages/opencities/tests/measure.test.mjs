@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { area } from "../src/builder/geo.mjs";
 import { shapeBridge } from "../src/builder/bridges.mjs";
-import { cells, fromScan, liftDecks, towersOf } from "../src/builder/measure.mjs";
+import { cells, fromScan, liftDecks, towersOf, unscanned } from "../src/builder/measure.mjs";
 import { EMPTY, withHigh } from "../src/builder/scan.mjs";
 import { color } from "../src/builder/sections.mjs";
 
@@ -69,6 +69,14 @@ test("an indoor arena isn't an open stadium", async () => {
   const { hasRoof } = await import("../src/builder/scene.mjs");
   for (const sport of ["basketball;hockey", "ice_hockey"]) assert.equal(hasRoof({ sport }), true);
   for (const sport of [undefined, "baseball", "american_football;soccer", "field_hockey", "athletics;basketball"]) assert.equal(hasRoof({ sport }), false);
+});
+
+test("trees stay where the scan holds nothing, such as past the city's border", () => {
+  const n = 128, half = 64, empty = () => new Int16Array(n * n).fill(-32768), scan = { n, half, ground: empty(), plant: empty(), roof: empty() };
+  // The scan covers the west only.
+  for (let r = 0; r < n; r++) for (let c = 0; c < half; c++) scan.ground[r * n + c] = 50;
+  const old = Buffer.from(new Int16Array([-60, 10, 80, 60, 10, 90, 100, -100, 70]).buffer);
+  assert.deepEqual(unscanned(scan, old), [60, 10, 90, 100, -100, 70]);
 });
 
 // A hilly map as `npm run new` leaves it, with its zero `low` meters above the sea: a river at 0, a bridge road at 20 m and a tower to 40 m. All in half meters.
