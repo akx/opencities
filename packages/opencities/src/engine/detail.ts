@@ -7,7 +7,7 @@ import { treeFragment, treeShadowVertex, treeVertex } from "./shaders.ts";
 export type { Scenery } from "./scenery.ts";
 
 /** Where a place's photos and trees are, and half the width of each photo in meters. Null means the place has no photos. */
-export type Extras = { /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery };
+export type Extras = { /** Changes whenever the photos or trees do. A browser keeps their files for a while, and an old photo drawn at a new size doesn't fit the map. */ version?: string; /** Pines and firs instead of trees with round crowns. */ conifers?: boolean; /** Traffic drives on the left. */ left?: boolean; /** Tiny photos to show first, which opencities.dev makes for each place. */ first?: boolean; base: string; photos: [near: number, mid: number, far: number] | null; /** The middle of the near and the mid photo, in meters east and north of the center. */ spots?: { near?: [east: number, north: number]; mid?: [east: number, north: number] }; /** Where people look from on a map too wide for a phone to plant all of, as east and south. Without any, that is the center. */ focus?: [east: number, south: number][]; scenery?: Scenery };
 /** How far around the center shadows also fall on other buildings, in meters. */
 const SHADED = 1750;
 /** The same for the wider map that hilly cities use. */
@@ -81,7 +81,10 @@ const UNPACKS = () => {
   return typeof createImageBitmap === "function" && safari >= 17 && firefox >= 98;
 };
 
-export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, first, scenery, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
+/** The address of a file whose name stays the same when it changes. */
+export const fresh = (url: string, version?: string) => (version ? `${url}?v=${version}` : url);
+
+export function buildDetail({ base, version, photos, spots, focus = [[0, 0]], conifers, first, scenery, town = 1 }: Extras & { town?: number }, scene: THREE.Scene, blocks: () => THREE.BufferGeometry[], light: Uniforms, ground: Ground, hilly: boolean, shadowOf: (vertexShader: string, geometry: THREE.BufferGeometry) => THREE.Mesh) {
   const blank = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1);
   blank.needsUpdate = true;
   const small = matchMedia("(pointer: coarse)").matches || innerWidth < 700;
@@ -118,7 +121,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
   /** Which photos are the sharp ones by now, so a small one that comes late never takes their place. */
   const sharp = new Set<string>();
   const photosFrom = (renderer: THREE.WebGLRenderer, tiny = false) => (photos ? (["far", "mid", "near"] as const) : []).map(async (name) => {
-    const t = await picture(`${base}/${name}${tiny ? "-first" : small ? "-small" : ""}.webp`), own = `uPhoto${name[0].toUpperCase()}${name.slice(1)}`, before = uniforms[own].value;
+    const t = await picture(fresh(`${base}/${name}${tiny ? "-first" : small ? "-small" : ""}.webp`, version)), own = `uPhoto${name[0].toUpperCase()}${name.slice(1)}`, before = uniforms[own].value;
     t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     if (gone || (tiny && sharp.has(name))) return t.dispose();
     if (!tiny) sharp.add(name);
@@ -215,7 +218,7 @@ export function buildDetail({ base, photos, spots, focus = [[0, 0]], conifers, f
       drawer = renderer;
       shade();
       if (streaming) { streaming.start(done); return; }
-      const forest = fetch(`${base}/trees.bin`).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
+      const forest = fetch(fresh(`${base}/trees.bin`, version)).then((r) => { if (!r.ok) throw new Error(`Trees: ${r.status}`); return r.arrayBuffer(); });
       const grow = (list: ArrayBuffer) => { if (gone) return; plant((planted = new Int16Array(list))); grown = true; done(); };
       // Without these the plain city stays.
       forest.then(grow).catch(() => {});

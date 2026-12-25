@@ -13,6 +13,7 @@ import { STREAMED } from "../../packages/opencities/src/streamed.mjs";
 import { PHOTO_BANDS } from "../../packages/opencities/src/engine/scenery-format.mjs";
 import { shareDecks } from "./shared-decks.mjs";
 import { prepareScenery } from "./scenery.mjs";
+import { looseOf } from "./loose.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), ".."), root = join(site, ".."), from = join(root, "places");
 const preview = process.argv.includes("--bay"), example = join(root, "examples/bay");
@@ -129,7 +130,9 @@ for (const [id, folder] of source) {
   // On the site, trees and photos still load whole. By tiles, Philadelphia lost its distant woods and sharp ground.
   const scenery = preview ? await prepareScenery(target, existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : null,
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
-  const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
+  // Photos and trees keep their names, so their addresses say which ones they are.
+  const loose = looseOf(folder);
+  const squares = { made, ...(loose && { loose }), spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
   writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });

@@ -5,7 +5,7 @@ import { BAY, facadeOf, pairs, rollOf } from "./facades.ts";
 import { compact, cornersOf, letGo } from "./corners.ts";
 import { CONTRIBUTED } from "./data.ts";
 import { type Part, partGeometry } from "./parts.ts";
-import { buildDetail, type Extras } from "./detail.ts";
+import { buildDetail, fresh, type Extras } from "./detail.ts";
 import type { Piece } from "./explore/roofs.ts";
 import { numbersOf, type Rows, type Spot } from "./squares.ts";
 import { type Model, modelGeometry } from "./models.ts";
@@ -553,7 +553,7 @@ export async function buildCity(data: SceneData, look: Look, extras: Extras & { 
       hills?.draw(renderer, detail.small);
       await rest();
       detail.load(renderer, done);
-      if (!data.beyond?.bare) past?.load(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, done);
+      if (!data.beyond?.bare) past?.load(fresh(`${extras.base}/beyond${detail.small ? "-small" : ""}.webp`, extras.version), done);
     },
     /** Leaves out the buildings that the haze hides anyway, which a headset has no time for. Without an eye, all of them are drawn again. */
     clip(eye: THREE.Vector3 | null, far = Infinity) {
