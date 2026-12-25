@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { FURTHEST, qualifies, reachOf, slug } from "../src/builder/places.mjs";
 import { stepFor } from "../src/builder/ground.mjs";
 import { buildScene, halfOf, includeCompleted } from "../src/builder/scene.mjs";
-import { clip, join, landFrom } from "../src/builder/shapes.mjs";
+import { clip, distantCoast, join, landFrom } from "../src/builder/shapes.mjs";
 import { area, project, tidy } from "../src/builder/geo.mjs";
 import { treetops } from "../src/builder/canopy.mjs";
 import { matcher } from "../src/builder/extract.mjs";
@@ -40,6 +40,15 @@ test("land lies on the left of a coastline", () => {
   // A small ring running counterclockwise is an island.
   assert.equal(landFrom([[[0, 0], [4, 0], [4, 4], [0, 4], [0, 0]]], 10).length, 1);
   assert.equal(landFrom([], 10), null);
+});
+
+test("a coast beyond the edge is drawn roughly, and every point inside stays", () => {
+  const wavy = Array.from({ length: 41 }, (_, i) => [i * 10 - 200, i % 2 ? 3 : 0]), ring = [...wavy, [200, -300], [-200, -300]];
+  const [out] = distantCoast([ring], 100, 12), inside = (r) => r.filter((q) => Math.max(...q.map(Math.abs)) <= 100);
+  assert.deepEqual(inside(out), inside(ring));
+  assert.ok(out.length < ring.length - 12);
+  // A rock far outside is left out, and an island of some size stays.
+  assert.equal(distantCoast([[[300, 300], [304, 300], [302, 304]], [[300, 300], [400, 300], [400, 400], [300, 400]]], 100, 12).length, 1);
 });
 
 const center = [40, -75], { from } = project(center), at = (x, y) => { const p = from([x, y]); return [p.lat, p.lon]; };

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { METERS } from "../src/builder/geo.mjs";
-import { fromGk23, gk23, missing, placer, tilesAround, TURKU_SCAN } from "../src/builder/turku.mjs";
+import { fromGk23, gk23, layered, missing, placer, tilesAround, TURKU_SCAN } from "../src/builder/turku.mjs";
 
 test("Finland's grid agrees with PROJ, there and back", () => {
   // EPSG:4258 to EPSG:3877, worked out with pyproj.
@@ -27,4 +27,17 @@ test("only an empty stretch of the photo counts as missing, not one dark roof", 
   const gaps = missing(rgb, size);
   assert.ok(gaps[30 * size + 8]);
   assert.ok(!gaps[10 * size + 50] && !gaps[50 * size + 60]);
+  // Past the photo's own grid, the server sends white.
+  for (let y = 0; y < size; y++) for (let x = 0; x < 32; x++) rgb.fill(255, (y * size + x) * 3, (y * size + x) * 3 + 3);
+  const white = missing(rgb, size);
+  assert.ok(white[30 * size + 8] && !white[50 * size + 60]);
+});
+test("a photo is laid over the next one only where it has gaps, and nothing is fetched for a whole one", async () => {
+  const size = 32, whole = Buffer.alloc(size * size * 3, 90), half = Buffer.from(whole), asked = [];
+  // The left half was never taken, with the gray noise the server mixes in when it draws a wide area.
+  for (let y = 0; y < size; y++) for (let x = 0; x < 16; x++) half.fill((x + y * 3) % 20 ? 0 : 24, (y * size + x) * 3, (y * size + x) * 3 + 3);
+  const photos = { half, below: Buffer.alloc(size * size * 3, 160), last: whole }, read = async (n) => (asked.push(n), photos[n]);
+  const out = await layered(["half", "below", "last"], read, size), at = (x, y) => out[(y * size + x) * 3];
+  assert.ok([0, 5, 15].every((x) => at(x, 20) === 160) && at(20, 20) === 90);
+  assert.deepEqual(asked, ["half", "below"]);
 });

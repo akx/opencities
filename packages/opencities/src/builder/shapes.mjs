@@ -1,5 +1,5 @@
 // Joins OpenStreetMap lines into closed shapes and cuts them to the map's square.
-import { area, tidy } from "./geo.mjs";
+import { area, simplify, tidy } from "./geo.mjs";
 
 const same = (a, b) => a[0] === b[0] && a[1] === b[1];
 /** Joins lines end to end, in either direction when `flip` is set. Returns every chain, closed or not. */
@@ -60,6 +60,21 @@ export function clipLine(line, h) {
     if (t1 < 1) now = null;
   }
   return pieces.filter((p) => p.length > 1);
+}
+
+/** Coasts drawn beyond a map's edge are only seen from far away, so there they keep what is wider than `off` half meters. An archipelago's rocks would otherwise fill the file that opens the map. Inside the edge, every point stays. */
+export function distantCoast(rings, h, off) {
+  const far = (q) => Math.max(Math.abs(q[0]), Math.abs(q[1])) > h;
+  return rings.map((ring) => {
+    const out = [];
+    for (let i = 0; i < ring.length; ) {
+      let j = i;
+      while (j < ring.length && far(ring[j]) === far(ring[i])) j++;
+      out.push(...(far(ring[i]) ? simplify(ring.slice(i, j), off) : ring.slice(i, j)));
+      i = j;
+    }
+    return out;
+  }).filter((r) => r.length > 2);
 }
 
 /** Land from coastlines. OpenStreetMap keeps land on the left of every coastline, so open ends are joined counterclockwise around the edge. Null means no coast, so everything is land. */
