@@ -122,3 +122,13 @@ test("a bridge's measured heights carry the map's road, and its own piers replac
   assert.ok(lay({}).some((x) => x < 150));
   assert.ok(lay({ held }).length > 0 && lay({ held }).every((x) => x >= 149));
 });
+
+test("a tower whose low wings alone are drawn as sections stays, and one drawn in full gives way to its sections", () => {
+  const box = (x, w) => [[x, 0], [x + w, 0], [x + w, 20], [x, 20], [x, 0]].map(([a, b]) => p.from([a * 2, b * 2])), part = (id, x, w, levels) => ({ type: "way", id, tags: { "building:part": "yes", "building:levels": levels }, geometry: box(x, w) });
+  const tops = (parts, levels = "13") => { const { scene } = buildScene({ center, reach: 1000, kind: "city", map: { buildings: [{ type: "way", id: 1, tags: { building: "hospital", "building:levels": levels }, geometry: box(0, 40) }], parts, ground: [] }, models: [] }); return [...scene.buildings.map((b) => b[1] / 2), ...scene.parts.map((q) => q[0] / 2)]; };
+  // The wings cover 70% of the ground.
+  const wings = part(8, 0, 28, "3");
+  assert.ok(Math.max(...tops([wings])) > 40, String(tops([wings])));
+  assert.equal(tops([wings, part(9, 28, 12, "13")]).length, 2);
+  assert.ok(Math.max(...tops([wings], "4")) < 16);
+});

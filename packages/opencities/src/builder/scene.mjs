@@ -154,6 +154,9 @@ export function includeCompleted(map, ids) {
   }
 }
 
+/** Whether a building's sections leave out its tall part, as where only the low wings of a hospital tower are drawn. The map then records it far taller than any section, and some of its ground has none. */
+export const unfinished = (b, sections, share) => Boolean(b.how) && share < 0.9 && b.height > 15 && b.height > Math.max(...sections.map((m) => m.top)) * 1.6;
+
 /** `canopy` says whether a spot is under a treetop in the aerial photo. Without one, trees fill the mapped woods evenly. */
 export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity }) {
   const p = project(center), half = halfOf(reach), h = half * 2, far = reach * 2, known = knownBridges([...bridges, ...roadsOver(models)], p);
@@ -306,7 +309,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
         all++;
         if (mine.some((m) => (m.base < 6 || m.row[3] > 120) && inside(q, m.ring))) covered++;
       }
-      whole = covered >= all * 0.65;
+      whole = covered >= all * 0.65 && !unfinished(b, mine, covered / all);
       for (const m of mine) { m.used = true; if (solemn(t) && !m.row[5]) { m.row[5] = 3; m.row[6] ||= STONE; } if (whole || wing || m.top > b.height + 1) parts.push([...m.row, group, id, ...m.ring.flat()]); }
       // A typical roof on top is no recorded height.
       if (whole) { const top = mine.reduce((a, m) => (m.top > a.top ? m : a)); if (facts[id] && !top.typical) facts[id].height = Math.round(top.top * 10) / 10; }
