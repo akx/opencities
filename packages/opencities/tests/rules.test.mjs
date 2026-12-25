@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { FURTHEST, qualifies, reachOf, slug } from "../src/builder/places.mjs";
-import { stepFor } from "../src/builder/ground.mjs";
+import { photoPlan, stepFor } from "../src/builder/ground.mjs";
 import { buildScene, halfOf, includeCompleted } from "../src/builder/scene.mjs";
 import { clip, distantCoast, join, landFrom } from "../src/builder/shapes.mjs";
 import { area, project, tidy } from "../src/builder/geo.mjs";
@@ -149,6 +149,14 @@ test("the widest map keeps its trees in place and its ground light, and smaller 
   assert.ok((2 * halfOf(FURTHEST)) / stepFor(halfOf(FURTHEST), 20) <= 840);
   assert.equal(stepFor(halfOf(8000), 20), 20);
   assert.equal(stepFor(halfOf(12000), 32), 32);
+});
+
+test("a very wide city keeps sharp streets, and every other map keeps the photos it had", () => {
+  const finest = (reach, more) => { const { widths, sizes } = photoPlan(reach, more); return widths.map((w, k) => (2 * w) / sizes[k]); }, [near, mid, far] = finest(9700);
+  assert.ok(near < 0.8 && mid < 3.5 && mid < far * 0.6, [near, mid, far].join());
+  assert.deepEqual(photoPlan(4000), { town: false, widths: [800, 1840, 4200], sizes: [2048, 2048, 2048], small: [1024, 1024, 1024], quality: null, effort: 4 });
+  assert.deepEqual(photoPlan(14000, { country: "jp", beyond: true }).sizes, [2048, 3584, 3584]);
+  assert.equal(photoPlan(3300, { country: "fr" }).sizes[2], 3584);
 });
 
 test("large outdoor swimming pools become water, while indoor or tiny ones stay out", () => {

@@ -228,16 +228,23 @@ export async function fillGaps(photo, { onLand = () => false, wooded = () => fal
   return sharp(out, { raw: { width, height, channels: 3 } }).png({ compressionLevel: 1 }).toBuffer();
 }
 
+/** How far each photo reaches from its middle, and its full size in pixels. By reach alone, the photos of a very wide city are too coarse for its streets, and its middle one is hardly sharper than its widest. So there the sharpest shows less, the first two get more pixels, and all three are packed tighter. */
+export function photoPlan(reach, { country = "us", beyond = false } = {}) {
+  if (reach > 8000 && !beyond) return { town: true, widths: [1200, Math.min(5000, reach * 0.52), reach * 1.05].map(Math.round), sizes: [3072, 3072, 3584], small: [1024, 2048, 2048], quality: [45, 45, 38], effort: 6 };
+  const wide = [false, beyond, reach > 6000 || country === "fr"];
+  return { town: false, widths: [reach * 0.2, reach * 0.46, reach * 1.05].map(Math.round), sizes: wide.map((w) => (w ? 3584 : 2048)), small: wide.map((w) => (w ? 2048 : 1024)), quality: null, effort: 4 };
+}
+
 /** Aerial photos of the ground, where a country shares them openly. `at` can move the middle of the `near` and `mid` photos to another spot, as [lat, lon]. */
 export async function photosFor([lat0, lon0], reach, folder, { country = "us", year, beyond = null, onLand, wooded, at = {} } = {}) {
-  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), widths = [reach * 0.2, reach * 0.46, reach * 1.05].map(Math.round);
+  const kx = METERS * Math.cos((lat0 * Math.PI) / 180), plan = photoPlan(reach, { country, beyond: Boolean(beyond) }), { widths } = plan;
   // Meters east and north of the map's center.
   const middles = ["near", "mid", "far"].map((name) => (at[name] ? [(at[name][1] - lon0) * kx, (at[name][0] - lat0) * METERS] : [0, 0]));
   const { snowy = false } = PHOTOS[country];
   let brighter = 1;
   const shots = await Promise.all(["near", "mid", "far"].map(async (name, k) => {
     // The widest photo of a large map needs more detail.
-    const wide = (name === "far" && (reach > 6000 || country === "fr")) || (name === "mid" && Boolean(beyond)), size = wide ? 4096 : 2048;
+    const wide = plan.sizes[k] > 2048, size = wide ? 4096 : 2048;
     // x and y count pieces from the left and the top, when the photo is asked for in several.
     const w = widths[k], [mx, my] = middles[k], ask = (net, size, across = 1, x = 0, y = 0) => photoOf(country, [lon0 + (mx - w + (2 * w * x) / across) / kx, lat0 + (my + w - (2 * w * (y + 1)) / across) / METERS, lon0 + (mx - w + (2 * w * (x + 1)) / across) / kx, lat0 + (my + w - (2 * w * y) / across) / METERS], size, { year }, net);
     const get = (tries, ...what) => ask({ timeout: 45_000, tries }, ...what);
@@ -261,7 +268,7 @@ export async function photosFor([lat0, lon0], reach, folder, { country = "us", y
   const toned = async (png, across, even, off) => { const { data, info } = await raw(png); return sharp(even(data, info.width, across, off), { raw: { width: info.width, height: info.height, channels: 3 } }); };
   const saved = await Promise.all(shots.map(async ({ name, wide, lit: png }, k) => {
     const lit = tone ? await toned(png, widths[k] / widths[2], tone, [middles[k][0] / (2 * widths[2]), -middles[k][1] / (2 * widths[2])]) : sharp(png);
-    return [name, await lit.clone().resize({ width: 3584, withoutEnlargement: true }).webp({ quality: wide ? 60 : 68 }).toBuffer(), await lit.clone().resize({ width: wide ? 2048 : 1024, withoutEnlargement: true }).webp({ quality: 66 }).toBuffer()];
+    return [name, await lit.clone().resize({ width: plan.sizes[k], withoutEnlargement: true }).webp({ quality: plan.quality?.[k] ?? (wide ? 60 : 68), effort: plan.effort }).toBuffer(), await lit.clone().resize({ width: plan.small[k], withoutEnlargement: true }).webp({ quality: 66 }).toBuffer()];
   }));
   if (beyond && !endsAtBorder(PHOTOS[country])) {
     // As bright as the far photo, so the map's edge doesn't show.
