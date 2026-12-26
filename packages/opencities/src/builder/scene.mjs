@@ -309,7 +309,9 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
         all++;
         if (mine.some((m) => (m.base < 6 || m.row[3] > 120) && inside(q, m.ring))) covered++;
       }
-      whole = covered >= all * 0.65 && !unfinished(b, mine, covered / all);
+      // A tower that is mapped as a building of its own, such as Hong Kong's Hopewell Centre on its podium, isn't missing.
+      const drawn = () => found.some((o) => o !== b && o.how && o.size < b.size && o.height > b.height * 0.8 && inside(middle(o.ring), ring));
+      whole = covered >= all * 0.65 && (!unfinished(b, mine, covered / all) || drawn());
       for (const m of mine) { m.used = true; if (solemn(t) && !m.row[5]) { m.row[5] = 3; m.row[6] ||= STONE; } if (whole || wing || m.top > b.height + 1) parts.push([...m.row, group, id, ...m.ring.flat()]); }
       // A typical roof on top is no recorded height.
       if (whole) { const top = mine.reduce((a, m) => (m.top > a.top ? m : a)); if (facts[id] && !top.typical) facts[id].height = Math.round(top.top * 10) / 10; }

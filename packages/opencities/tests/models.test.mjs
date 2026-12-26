@@ -132,3 +132,12 @@ test("a tower whose low wings alone are drawn as sections stays, and one drawn i
   assert.equal(tops([wings, part(9, 28, 12, "13")]).length, 2);
   assert.ok(Math.max(...tops([wings], "4")) < 16);
 });
+
+test("a podium stays low when its tower is mapped as a building of its own", () => {
+  const box = (x, w) => [[x, 0], [x + w, 0], [x + w, 20], [x, 20], [x, 0]].map(([a, b]) => p.from([a * 2, b * 2]));
+  const tower = { type: "way", id: 2, tags: { building: "office", height: "216", "building:min_level": "13" }, geometry: box(28, 10) }, podium = { type: "way", id: 1, tags: { building: "commercial", height: "216" }, geometry: box(0, 40) };
+  const { scene } = buildScene({ center, reach: 1000, kind: "city", map: { buildings: [podium, tower], parts: [{ type: "way", id: 8, tags: { "building:part": "yes", height: "50" }, geometry: box(0, 28) }], ground: [] }, models: [] });
+  const tops = (id) => [...scene.buildings.filter((q) => q[0] === id).map((q) => q[1] / 2), ...scene.parts.filter((q) => q[9] === id).map((q) => q[0] / 2)];
+  assert.deepEqual(tops("w1"), [50]);
+  assert.deepEqual(tops("w2"), [216]);
+});
